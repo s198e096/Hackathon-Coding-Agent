@@ -31,7 +31,7 @@
 - "This line uses the live price from AlphaScout, a skill we bought on the marketplace: at 66 cents, only 7 million of those warrants are in the money. The big blocks at 90 cents aren't, yet."
 - "And it found the news: a $7 million offering on December 7th."
 
-**A minute later the second message arrives. Say:** "Because the risk is high, the Analyst also asked BearCase, a forecasting agent we bought from another team, whether the stock will be lower in three months. That's agents from three different teams working together over the Fetch.ai chat protocol."
+**A minute later the second message arrives. Say:** "The Analyst also asked EarningsIQ, an earnings agent we bought from another team, for the latest results. That matters here: companies often sell shares right after they report. That's agents from three different teams working together over the Fetch.ai chat protocol."
 
 ### 1:45–2:00 · A safe stock, by name
 **Type:**
@@ -51,10 +51,10 @@
 ### 2:25–2:50 · Marketplace and wrap-up
 **Show:** the marketplace listings, then the GitHub repo's "Parts bought on the marketplace" table.
 
-**Say:** "Our three agents are listed on the hackathon marketplace, and we bought three parts from other teams: BearCase for forecasts, AlphaScout for live prices and news, and Combo Architect, which helped us pick and wire them in. The code's on GitHub. Dilution Watchdog: read the filings before they read you."
+**Say:** "Our three agents are listed on the hackathon marketplace, and we bought three parts from other teams: EarningsIQ for earnings briefings, AlphaScout for live prices and news, and Combo Architect, which helped us pick and wire them in. The code's on GitHub. Dilution Watchdog: read the filings before they read you."
 
 ---
 
-**If BearCase doesn't answer within about 2 minutes,** skip that line; the main answer stands on its own.
+**If EarningsIQ doesn't answer within about 2 minutes,** skip that line; the main answer stands on its own.
 
 **If something goes wrong on camera:** the first question about a new ticker takes up to about 30 seconds, because it reads the whole 10-Q. Cut that wait in editing, or ask about tickers you already warmed up.

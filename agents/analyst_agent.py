@@ -6,7 +6,6 @@ import json
 import re
 import time
 import uuid
-from datetime import date, timedelta
 
 from uagents import Agent, Context, Protocol
 from uagents_core.contrib.protocols.chat import (
@@ -20,7 +19,7 @@ from uagents_core.contrib.protocols.chat import (
 from dw import llm
 
 from .chat_common import tickers_from_names
-from .marketplace_agents import BEARCASE, text_message
+from .marketplace_agents import EARNINGSIQ, earnings_question, text_message
 from .messages import FilingAlert, ProfileRequest, ProfileResponse, WatchRequest, WatchResponse
 
 HELP = (
@@ -140,22 +139,8 @@ def _slim(p: dict) -> dict:
     return q
 
 
-_INTERIM = re.compile(r"\b(on it|working on|one moment|give me a|thinking|processing|looking into|"
+_INTERIM = re.compile(r"\b(on it|reading|working on|one moment|give me a|thinking|processing|looking into|"
                       r"hang tight|just a (sec|moment))\b", re.I)
-
-
-def bearcase_question(p: dict) -> str:
-    """A fully specified forecast question, so BearCase doesn't need follow-up questions."""
-    mk = p.get("market") or {}
-    when = (date.today() + timedelta(days=90)).strftime("%B %d, %Y")
-    top = (p["risk"]["reasons"] or [{"reason": "dilution signals in SEC filings"}])[0]["reason"]
-    ctx = (f"Context from SEC filings: dilution risk {p['risk']['score']}/100; main factor: {top}.")
-    if mk.get("price"):
-        return (f"Will {p['ticker']} ({p['company']}) stock close below ${mk['price']:g} on {when}? "
-                f"Use the {mk.get('exchange') or 'primary exchange'} closing price in USD. {ctx} "
-                "Give a probability range and the strongest evidence against your estimate.")
-    return (f"Will {p['ticker']} ({p['company']}) stock be lower on {when} than today? {ctx} "
-            "Give a probability range and the strongest evidence against your estimate.")
 
 
 def setup(agent: Agent, cfg: dict, sec, calculator_address: str, watcher_address: str, log):
@@ -187,41 +172,38 @@ def setup(agent: Agent, cfg: dict, sec, calculator_address: str, watcher_address
         await ctx.send(to, ChatMessage(content=[TextContent(text=text),
                                                 EndSessionContent()]))
 
-    bear_min = int(cfg.get("bearcase_min_score", 35))  # ask BearCase for elevated/high risk
+    earn_min = int(cfg.get("earnings_min_score", 0))  # ask EarningsIQ for every analysis
 
-    async def ask_bearcase(ctx: Context, user: str, p: dict):
-        """Ask BearCase (bought on the marketplace) for a price outlook. Its answer arrives later
-        as a chat message from BEARCASE and is forwarded by on_bearcase."""
-        pend = [x for x in (ctx.storage.get("bear_pending") or []) if time.time() - x["at"] < 600]
+    async def ask_earnings(ctx: Context, user: str, p: dict):
+        """Ask EarningsIQ (bought on the marketplace) for an earnings briefing. Its answer arrives
+        later as a chat message from EARNINGSIQ and is forwarded by on_earnings."""
+        pend = [x for x in (ctx.storage.get("earn_pending") or []) if time.time() - x["at"] < 600]
         pend.append({"user": user, "ticker": p["ticker"], "at": time.time()})
-        ctx.storage.set("bear_pending", pend)
-        await ctx.send(BEARCASE, text_message(bearcase_question(p)))
-        log(f"  Asked BearCase about {p['ticker']}")
+        ctx.storage.set("earn_pending", pend)
+        await ctx.send(EARNINGSIQ, text_message(earnings_question(p["ticker"])))
+        log(f"  Asked EarningsIQ about {p['ticker']}")
 
-    async def on_bearcase(ctx: Context, text: str):
-        pend = [x for x in (ctx.storage.get("bear_pending") or []) if time.time() - x["at"] < 600]
+    async def on_earnings(ctx: Context, text: str):
+        pend = [x for x in (ctx.storage.get("earn_pending") or []) if time.time() - x["at"] < 600]
         if not pend:
-            log(f"  BearCase reply with nothing pending: {text[:80]!r}")
+            log(f"  EarningsIQ reply with nothing pending: {text[:80]!r}")
             return
-        if len(text) < 200 and "%" not in text and _INTERIM.search(text):
+        if len(text) < 200 and _INTERIM.search(text):
             return  # "On it…": keep waiting for the real answer
         # Match the reply to the ticker it mentions, else to the oldest question.
         hit = next((x for x in pend if re.search(rf"\b{re.escape(x['ticker'])}\b", text)), pend[0])
         pend.remove(hit)
-        ctx.storage.set("bear_pending", pend)
-        if "%" not in text and not re.search(r"probab|likel|chance", text, re.I):
-            log(f"  BearCase answered {hit['ticker']} without a forecast; not forwarded: {text[:120]!r}")
-            return
+        ctx.storage.set("earn_pending", pend)
         body = text if len(text) <= 1800 else text[:1800].rsplit("\n", 1)[0] + "\n…"
-        await reply(ctx, hit["user"], f"📉 **Price outlook for {hit['ticker']}** from BearCase, a "
-                    f"marketplace agent by @rb_robbie99:\n\n{body}\n\n_Not investment advice._")
-        log(f"  Forwarded BearCase outlook for {hit['ticker']}")
+        await reply(ctx, hit["user"], f"📊 **Earnings briefing for {hit['ticker']}** from EarningsIQ, "
+                    f"a marketplace agent by @venkataadityajayarama_:\n\n{body}\n\n_Not investment advice._")
+        log(f"  Forwarded EarningsIQ briefing for {hit['ticker']}")
 
     @proto.on_message(ChatMessage)
     async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
         await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=msg.msg_id))
-        if sender == BEARCASE:  # an answer from the agent we asked, not a new user request
-            await on_bearcase(ctx, msg.text().strip())
+        if sender == EARNINGSIQ:  # an answer from the agent we asked, not a new user request
+            await on_earnings(ctx, msg.text().strip())
             return
         text = _MENTION.sub(" ", msg.text()).strip()
         if not text:
@@ -338,16 +320,16 @@ def setup(agent: Agent, cfg: dict, sec, calculator_address: str, watcher_address
                 except Exception as e:
                     log(f"  Analyst explanation failed, using template: {e}")
                     break
-        asking = p["risk"]["score"] >= bear_min
+        asking = p["risk"]["score"] >= earn_min
         out = text or _template(p)
         if asking:
-            out += "\n\n_Asking BearCase, a forecasting agent, for a price outlook. It follows in a minute or two._"
+            out += "\n\n_Asking EarningsIQ for the latest earnings picture. It follows in a minute or two._"
         await reply(ctx, user, out)
         if asking:
             try:
-                await ask_bearcase(ctx, user, p)
+                await ask_earnings(ctx, user, p)
             except Exception as e:
-                log(f"  BearCase request failed: {e}")
+                log(f"  EarningsIQ request failed: {e}")
 
     @agent.on_message(model=WatchResponse)
     async def on_watch_resp(ctx: Context, sender: str, msg: WatchResponse):

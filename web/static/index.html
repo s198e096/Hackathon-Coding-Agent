@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dilution Watchdog</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --muted: #5d6470; --line: #e3e6eb;
+    --accent: #2f5bd3; --low: #1f8a4c; --elevated: #b7791f; --high: #c53030; --chip: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --panel: #171b21; --ink: #e8ebf0; --muted: #9aa3b0; --line: #262c35;
+            --accent: #7ea2ff; --low: #4cc584; --elevated: #e0a646; --high: #f06b6b; --chip: #212732; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  a { color: var(--accent); }
+  header { max-width: 1120px; margin: 0 auto; padding: 32px 20px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  .tag { color: var(--muted); margin: 4px 0 20px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+          background: var(--panel); color: var(--ink); }
+  button { font: inherit; padding: 12px 18px; border: 0; border-radius: 10px; background: var(--accent);
+           color: #fff; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.ghost { background: var(--chip); color: var(--ink); font-weight: 500; padding: 6px 12px; }
+  .examples { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; color: var(--muted); align-items: center; }
+  main { max-width: 1120px; margin: 0 auto; padding: 16px 20px 48px;
+         display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .panel h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .hidden { display: none !important; }
+  .scoreRow { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .score { font-size: 56px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .level { font-weight: 700; text-transform: uppercase; font-size: 13px; letter-spacing: .06em; }
+  .bar { height: 8px; background: var(--chip); border-radius: 99px; margin: 14px 0 4px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 99px; transition: width .6s ease; }
+  .company { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--chip); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  ul.reasons { list-style: none; padding: 0; margin: 0; }
+  ul.reasons li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  ul.reasons li:first-child { border-top: 0; }
+  .pts { flex: 0 0 44px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .md p { margin: 0 0 8px; } .md ul { margin: 0 0 8px; padding-left: 20px; }
+  .price { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .up { color: var(--low); } .down { color: var(--high); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .news a { display: block; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+  .news a:first-child { border-top: 0; }
+  .news small { display: block; color: var(--muted); }
+  .itm { margin-top: 10px; font-size: 14px; }
+  .outlook { white-space: pre-wrap; font-size: 14px; max-height: 420px; overflow: auto; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
+             border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite;
+             vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { color: var(--high); }
+  .filings a { display: block; padding: 4px 0; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 13px; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dilution Watchdog</h1>
+  <p class="tag">Is this stock about to dilute you? Dilution risk from SEC filings, live market data, and the earnings picture.</p>
+  <form id="f">
+    <input id="q" placeholder="Ticker or company name, e.g. CTOR or Plug Power" autocomplete="off" autofocus>
+    <button id="go">Analyze</button>
+  </form>
+  <div class="examples">Try:
+    <button class="ghost" data-t="CTOR">CTOR</button>
+    <button class="ghost" data-t="AUID">AUID</button>
+    <button class="ghost" data-t="PLUG">PLUG</button>
+    <button class="ghost" data-t="AAPL">AAPL</button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="empty" id="empty">Enter a ticker to see its dilution risk.</div>
+
+  <div class="col hidden" id="left">
+    <section class="panel" id="riskPanel">
+      <h2>Dilution risk · from SEC filings</h2>
+      <div id="riskBody"></div>
+    </section>
+    <section class="panel hidden" id="summaryPanel">
+      <h2>In plain English</h2>
+      <div class="md" id="summary"></div>
+    </section>
+    <section class="panel hidden" id="reasonsPanel">
+      <h2>Why this score</h2>
+      <ul class="reasons" id="reasons"></ul>
+    </section>
+    <section class="panel hidden filings" id="filingsPanel">
+      <h2>Source filings</h2>
+      <div id="filings"></div>
+    </section>
+  </div>
+
+  <div class="col hidden" id="right">
+    <section class="panel" id="marketPanel">
+      <h2>Live market · AlphaScout feeds</h2>
+      <div id="market"></div>
+    </section>
+    <section class="panel" id="outlookPanel">
+      <h2>Earnings · EarningsIQ</h2>
+      <div id="outlook"></div>
+    </section>
+    <section class="panel">
+      <h2>Headlines</h2>
+      <div class="news" id="news"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  Built with <b>EarningsIQ</b> by @venkataadityajayarama_ and the <b>AlphaScout Live Feeds</b> skill by @clai74, bought on the hackathon marketplace.
+  SEC data from EDGAR. Summaries by ASI:One. <b>Not investment advice.</b>
+  <span id="gw"></span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const colors = {low: "var(--low)", elevated: "var(--elevated)", high: "var(--high)"};
+let current = null;  // ticker on screen; late responses for an older ticker are dropped
+
+function money(v) {
+  if (v == null) return "n/a";
+  const a = Math.abs(v);
+  return a >= 1e9 ? `$${(v/1e9).toFixed(2)}B` : a >= 1e6 ? `$${(v/1e6).toFixed(1)}M`
+       : a >= 1e3 ? `$${(v/1e3).toFixed(0)}K` : `$${v.toFixed(0)}`;
+}
+const shares = v => v == null ? "n/a" : v >= 1e5 ? `${(v/1e6).toFixed(1)}M` : Number(v).toLocaleString();
+
+// Small, safe markdown: escape first, then bold, italics, links and bullets.
+function md(text) {
+  const inline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/(^|\s)_(.+?)_(?=\s|$|[.,])/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">link</a>');
+  let html = "", list = false;
+  for (const raw of String(text || "").split("\n")) {
+    const line = raw.trim();
+    const m = line.match(/^([-•*]|\d+\.)\s+(.*)/);
+    if (m) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(m[2])}</li>`; continue; }
+    if (list) { html += "</ul>"; list = false; }
+    if (line) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+function loading(el, text) { el.innerHTML = `<p class="muted"><span class="spinner"></span>${esc(text)}</p>`; }
+function fail(el, text) { el.innerHTML = `<p class="error">${esc(text)}</p>`; }
+
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || `Request failed (${r.status})`);
+  return body;
+}
+
+function showMarket(t, q, news) {
+  if (!q) { $("market").innerHTML = `<p class="muted">No live quote found for ${esc(t)}.</p>`; }
+  else {
+    const ch = q.change_pct;
+    $("market").innerHTML = `
+      <div class="price">$${Number(q.price).toLocaleString(undefined, {maximumFractionDigits: 4})}
+        ${ch != null ? `<span class="${ch >= 0 ? "up" : "down"}" style="font-size:16px">${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%</span>` : ""}</div>
+      <div class="muted">${esc(t)}${q.exchange ? " · " + esc(q.exchange) : ""}${q.market_cap ? " · market cap " + esc(q.market_cap) : ""}
+        · ${esc(q.source)}${q.as_of ? ", " + esc(q.as_of) : ""}</div>
+      <div class="itm" id="itm"></div>`;
+  }
+  $("news").innerHTML = (news || []).length ? news.map(n => `
+      <a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}
+        <small>${esc(n.source || "web")}${n.published ? " · " + esc(n.published) : ""}</small></a>`).join("")
+    : `<p class="muted">No recent headlines.</p>`;
+}
+
+function showITM(mk) {
+  const el = $("itm");
+  if (!el || !mk) return;
+  const i = mk.warrant_shares_in_the_money, o = mk.warrant_shares_out_of_the_money;
+  if (!i && !o) { el.innerHTML = ""; return; }
+  el.innerHTML = `Warrants <b>in the money: ${shares(i || 0)}</b> · out of the money: ${shares(o || 0)}
+    <div class="muted">In-the-money warrants (exercise price at or below today's price) are the ones most likely to become new shares.</div>`;
+}
+
+function showProfile(d) {
+  const p = d.profile, r = p.risk, c = colors[r.level] || "var(--accent)";
+  const fd = p.fully_diluted || {}, sh = p.shares || {}, rm = p.runway_months;
+  const runway = p.cash_flow_positive ? "cash-flow +" : rm == null ? "n/a" : rm < 1 ? "< 1 mo" : `${rm.toFixed(1)} mo`;
+  $("riskBody").innerHTML = `
+    <div class="scoreRow">
+      <div class="score" style="color:${c}">${r.score}</div>
+      <div><div class="level" style="color:${c}">${esc(r.level)} risk</div>
+        <div class="company">${esc(p.ticker)} · ${esc(p.company)}</div></div>
+    </div>
+    <div class="bar"><div style="width:${r.score}%;background:${c}"></div></div>
+    <div class="grid">
+      <div class="stat"><b>${money((p.cash || {}).usd)}</b><span>cash${p.cash ? " · " + esc(p.cash.as_of) : ""}</span></div>
+      <div class="stat"><b>${money((p.operating_cash_flow || {}).monthly_burn_usd)}</b><span>burn per month</span></div>
+      <div class="stat"><b>${runway}</b><span>runway</span></div>
+      <div class="stat"><b>${shares(sh.outstanding)}</b><span>shares out${sh.change_yoy_pct != null ? ` · ${sh.change_yoy_pct >= 0 ? "+" : ""}${sh.change_yoy_pct.toFixed(0)}% YoY` : ""}</span></div>
+      <div class="stat"><b>${shares(fd.fully_diluted_shares)}</b><span>fully diluted</span></div>
+      <div class="stat"><b>${fd.your_stake_shrinks_pct != null ? fd.your_stake_shrinks_pct.toFixed(0) + "%" : "n/a"}</b><span>your stake shrinks</span></div>
+    </div>
+    ${(p.warnings || []).length ? `<p class="muted" style="margin:12px 0 0">Note: ${esc(p.warnings.join(" "))}</p>` : ""}`;
+
+  $("summary").innerHTML = md(d.summary);
+  $("summaryPanel").classList.remove("hidden");
+
+  $("reasons").innerHTML = r.reasons.length ? r.reasons.map(x =>
+    `<li><span class="pts">+${x.points}</span><span>${esc(x.reason)}</span></li>`).join("")
+    : `<li><span>No dilution signals found in recent filings.</span></li>`;
+  $("reasonsPanel").classList.remove("hidden");
+
+  const rf = p.recent_filings || {}, links = [];
+  if (p.report) links.push([`Latest report: ${p.report.form}, filed ${p.report.filed}`, p.report.url]);
+  for (const [k, label] of [["offerings_424b", "Offering"], ["shelf_or_s1", "Registration"], ["item_3_02_8ks", "Unregistered sale (8-K 3.02)"]])
+    for (const f of (rf[k] || []).slice(0, 3)) links.push([`${label}: ${f.form}, filed ${f.filed}`, f.url]);
+  $("filings").innerHTML = links.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("");
+  $("filingsPanel").classList.toggle("hidden", !links.length);
+
+  if (p.market) showITM(p.market);
+}
+
+// EarningsIQ needs only the ticker, so it's offered as soon as the user searches.
+function offerEarnings(t) {
+  $("outlook").innerHTML = `
+    <p class="muted" style="margin-top:0">EarningsIQ, an agent by @venkataadityajayarama_, explains the latest results and what to watch next.
+      Companies often raise money right after they report, because a fresh 10-Q makes their shelf usable again.</p>
+    <button id="askEarn">Get ${esc(t)} earnings briefing</button>`;
+  $("askEarn").onclick = () => askEarnings(t);
+}
+
+async function askEarnings(t) {
+  const el = $("outlook"), start = Date.now();
+  loading(el, "Asking EarningsIQ… briefings can take a minute or two.");
+  const tick = setInterval(() => {
+    const s = el.querySelector(".muted");
+    if (s) s.lastChild.textContent = `Asking EarningsIQ… ${Math.round((Date.now() - start) / 1000)}s`;
+  }, 1000);
+  try {
+    const d = await getJSON(`/api/earnings/${encodeURIComponent(t)}`, {method: "POST"});
+    if (current !== t) return;
+    if (d.status === "answered") {
+      el.innerHTML = `<div class="outlook md">${md(d.text)}</div>
+        <p class="muted">Answered in ${d.seconds}s. Third-party context: it doesn't change the dilution score.</p>`;
+    } else {
+      el.innerHTML = `<p class="error">EarningsIQ didn't answer within ${d.seconds}s.</p>
+        ${d.text ? `<p class="muted">Last message: ${esc(d.text)}</p>` : ""}
+        <p class="muted">Check that the gateway's Agentverse mailbox is connected (link in the terminal) and that you have access to EarningsIQ.</p>
+        <button id="askEarn">Try again</button>`;
+      $("askEarn").onclick = () => askEarnings(t);
+    }
+  } catch (e) { if (current === t) fail(el, e.message); }
+  finally { clearInterval(tick); }
+}
+
+async function run(query) {
+  query = query.trim();
+  if (!query) return;
+  $("q").value = query;
+  $("go").disabled = true;
+  $("empty").classList.add("hidden");
+  for (const id of ["left", "right"]) $(id).classList.remove("hidden");
+  for (const id of ["summaryPanel", "reasonsPanel", "filingsPanel"]) $(id).classList.add("hidden");
+  loading($("riskBody"), "Reading SEC filings… the first look at a company can take up to a minute.");
+  const guess = query.replace(/^\$/, "").toUpperCase();
+  current = guess;
+  if (/^[A-Z.\-]{1,6}$/.test(guess)) offerEarnings(guess); else $("outlook").innerHTML = "";
+
+  // The live quote is fast, so show it while the SEC analysis runs (if the query looks like a ticker).
+  if (/^[A-Z.\-]{1,6}$/.test(guess)) {
+    loading($("market"), "Fetching live quote…"); loading($("news"), "Fetching headlines…");
+    getJSON(`/api/quote/${encodeURIComponent(guess)}`)
+      .then(d => { if (current === guess) showMarket(guess, d.quote, d.news); })
+      .catch(() => {});
+  } else { loading($("market"), "Waiting for the analysis…"); $("news").innerHTML = ""; }
+
+  try {
+    const d = await getJSON(`/api/analyze/${encodeURIComponent(query)}`);
+    if (current !== guess && current !== d.ticker) return;
+    if (d.ticker !== current) offerEarnings(d.ticker);
+    current = d.ticker;
+    if (d.ticker !== guess || !$("market").querySelector(".price")) showMarket(d.ticker, d.profile.market, d.profile.news);
+    showProfile(d);
+    history.replaceState(null, "", `#${d.ticker}`);
+  } catch (e) { fail($("riskBody"), e.message); }
+  finally { $("go").disabled = false; }
+}
+
+$("f").onsubmit = e => { e.preventDefault(); run($("q").value); };
+document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => run(b.dataset.t));
+getJSON("/api/status").then(s => {
+  $("gw").innerHTML = ` · Gateway agent <code>${esc(s.gateway_address.slice(0, 18))}…</code>` +
+    (s.llm ? "" : ` · <span class="error">ASI_ONE_API_KEY not set: summaries use a template</span>`);
+}).catch(() => {});
+if (location.hash.length > 1) run(decodeURIComponent(location.hash.slice(1)));
+</script>
+</body>
+</html>

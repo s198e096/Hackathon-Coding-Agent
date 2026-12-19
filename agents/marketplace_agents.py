@@ -3,8 +3,10 @@
 Wiring generated with the Combo Architect MCP (Architech by @fareselattar) and adapted to this
 project:
 
-- BearCase by @rb_robbie99: an agent, called over the Fetch.ai Agent Chat Protocol. The Risk
-  Analyst asks it for a price outlook on elevated- and high-risk tickers and forwards its answer.
+- EarningsIQ by @venkataadityajayarama_: an agent, called over the Fetch.ai Agent Chat Protocol
+  with its documented prompt "Analyze TICKER". It returns a plain-English earnings briefing:
+  what the latest results say, why they matter and what to watch next. Dilution often follows
+  earnings, because a fresh 10-Q makes a shelf registration usable again.
 - AlphaScout Live Feeds by @clai74: a skill (no address), integrated as dw/market.py for live
   quotes and news headlines.
 """
@@ -15,9 +17,14 @@ from uuid import uuid4
 
 from uagents_core.contrib.protocols.chat import ChatMessage, TextContent
 
-BEARCASE = "agent1qwzak9pq3dt9xqds3stkhxf0rjh7758jt9yrx95wr6lfgvezrnyf2vxel6f"
+EARNINGSIQ = "agent1qd0uv6hhfjalsulxeygpkck8sff5c5krgcqk30ytku0g6mfw77ahu7u2j7w"
 
-BOUGHT = {BEARCASE}
+BOUGHT = {EARNINGSIQ}
+
+
+def earnings_question(ticker: str) -> str:
+    """EarningsIQ's own prompt format, from its listing ("Analyze AAPL")."""
+    return f"Analyze {ticker.upper().strip()}"
 
 
 def text_message(text: str) -> ChatMessage:
