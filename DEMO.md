@@ -18,7 +18,7 @@
 
 **Say:** "Dilution Watchdog is three Fetch.ai uAgents registered on Agentverse. The Filing Watcher monitors SEC EDGAR. The Dilution Calculator crunches cash runway, warrants and convertibles. And the Risk Analyst is the one you talk to, on ASI:One."
 
-### 0:45–1:35 · The main demo: a risky stock
+### 0:45–1:45 · The main demo: a risky stock
 **Show:** ASI:One, chatting with the Risk Analyst. Type:
 > How risky is CTOR?
 
@@ -28,15 +28,18 @@
 - "90 out of 100, high risk."
 - "53.9 million warrants: if they're all exercised, your stake shrinks 45%."
 - "About 11 months of cash, and going-concern doubt."
-- "And it links the actual filings, so you can check for yourself."
+- "This line uses the live price from AlphaScout, a skill we bought on the marketplace: at 66 cents, only 7 million of those warrants are in the money. The big blocks at 90 cents aren't, yet."
+- "And it found the news: a $7 million offering on December 7th."
 
-### 1:35–1:55 · A safe stock, by name
+**A minute later the second message arrives. Say:** "Because the risk is high, the Analyst also asked BearCase, a forecasting agent we bought from another team, whether the stock will be lower in three months. That's agents from three different teams working together over the Fetch.ai chat protocol."
+
+### 1:45–2:00 · A safe stock, by name
 **Type:**
 > How risky is Apple?
 
 **Say:** "You can use company names too. Apple comes back low: it's cash-flow positive with no warrants. The score is calculated by code, not by the AI, so the same filing always gives the same score."
 
-### 1:55–2:25 · Watching
+### 2:00–2:25 · Watching
 **Type:**
 > watch AUID
 
@@ -46,10 +49,12 @@
 **Optional:** show an earlier alert message if you have one, or the email digest.
 
 ### 2:25–2:50 · Marketplace and wrap-up
-**Show:** the marketplace listings, then the GitHub repo.
+**Show:** the marketplace listings, then the GitHub repo's "Parts bought on the marketplace" table.
 
-**Say:** "All three agents are listed on the hackathon marketplace, and anyone can chat with them on ASI:One. [*Once integrated:* We also bought two agents from the marketplace, ___ and ___, and plugged them in so the Analyst can also ___.] The code's on GitHub. Dilution Watchdog: read the filings before they read you."
+**Say:** "Our three agents are listed on the hackathon marketplace, and we bought three parts from other teams: BearCase for forecasts, AlphaScout for live prices and news, and Combo Architect, which helped us pick and wire them in. The code's on GitHub. Dilution Watchdog: read the filings before they read you."
 
 ---
+
+**If BearCase doesn't answer within about 2 minutes,** skip that line; the main answer stands on its own.
 
 **If something goes wrong on camera:** the first question about a new ticker takes up to about 30 seconds, because it reads the whole 10-Q. Cut that wait in editing, or ask about tickers you already warmed up.

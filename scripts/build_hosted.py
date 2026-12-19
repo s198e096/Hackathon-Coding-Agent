@@ -21,13 +21,15 @@ AGENTS = {
     "dilution-calculator": {"agent.py": "hosted_src/calculator_agent_main.py",
                             "calculator_agent.py": "agents/calculator_agent.py",
                             "messages.py": "agents/messages.py", "calculator.py": "dw/calculator.py",
-                            "ai.py": "dw/ai.py", "llm.py": "dw/llm.py", "sec.py": "dw/sec.py",
+                            "market.py": "dw/market.py", "ai.py": "dw/ai.py", "llm.py": "dw/llm.py", "sec.py": "dw/sec.py",
                             "signals.py": "dw/signals.py", "chat_common.py": "agents/chat_common.py",
                             "README.md": "agents/README_calculator.md"},
     "risk-analyst": {"agent.py": "hosted_src/analyst_agent_main.py",
                      "analyst_agent.py": "agents/analyst_agent.py",
                      "messages.py": "agents/messages.py", "llm.py": "dw/llm.py", "sec.py": "dw/sec.py",
-                     "chat_common.py": "agents/chat_common.py", "README.md": "agents/README_analyst.md"},
+                     "chat_common.py": "agents/chat_common.py",
+                     "marketplace_agents.py": "agents/marketplace_agents.py",
+                     "README.md": "agents/README_analyst.md"},
 }
 
 

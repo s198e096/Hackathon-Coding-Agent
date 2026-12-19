@@ -11,7 +11,7 @@ import re
 from datetime import date, timedelta
 from typing import Optional
 
-import llm
+import llm, market
 from ai import excerpt
 from sec import SECClient
 from signals import share_change
@@ -249,7 +249,41 @@ def profile(ticker: str, sec: SECClient, model: str = "asi1", use_llm: bool = Tr
     }
 
     out["risk"] = score(out)
+    add_market_context(out)
     return out
+
+
+def add_market_context(p: dict) -> None:
+    """Live price and headlines (AlphaScout integration, dw/market.py). Adds p["market"] and
+    p["news"]. Context only: the score above is already final and never depends on the price."""
+    try:
+        q = market.quote(p["ticker"])
+    except Exception:
+        q = None
+    if q:
+        price = q["price"]
+        inst = p.get("instruments") or {}
+        itm = otm = 0.0
+        for w in inst.get("warrants") or []:
+            if w.get("shares") and w.get("exercise_price") is not None:
+                if w["exercise_price"] <= price:
+                    itm += w["shares"]
+                else:
+                    otm += w["shares"]
+        conv_itm = [c for c in inst.get("convertibles") or []
+                    if c.get("conversion_price") is not None and c["conversion_price"] <= price]
+        q = dict(q)
+        q["warrant_shares_in_the_money"] = itm or None
+        q["warrant_shares_out_of_the_money"] = otm or None
+        q["fixed_price_convertibles_in_the_money"] = len(conv_itm) or None
+        q["note"] = ("Warrants and fixed-price convertibles priced at or below the current share "
+                     "price are 'in the money': holders profit by converting, so those shares are "
+                     "the most likely to be issued.")
+        p["market"] = q
+    try:
+        p["news"] = market.news(p["ticker"], p.get("company", ""))
+    except Exception:
+        p["news"] = []
 
 
 _PROGRAM_YES = re.compile(r"at[- ]the[- ]market|\bATM\b|equity (line|distribution|purchase|offering "
@@ -375,6 +409,16 @@ def format_card(p: dict) -> str:
         lines.append(f"• ⚠️ {len(toxic)} convertible(s) convert at a discount to market price")
     if inst.get("going_concern"):
         lines.append("• ⚠️ Going-concern doubt in the latest report")
+    mk = p.get("market") or {}
+    if mk:
+        ch = f" ({mk['change_pct']:+.1f}% today)" if mk.get("change_pct") is not None else ""
+        line = f"• Price: ${mk['price']:g}{ch}" + (f", market cap {mk['market_cap']}" if mk.get("market_cap") else "")
+        if mk.get("warrant_shares_in_the_money") or mk.get("warrant_shares_out_of_the_money"):
+            line += (f" · warrants in the money: {_sh(mk.get('warrant_shares_in_the_money') or 0)}, "
+                     f"out of the money: {_sh(mk.get('warrant_shares_out_of_the_money') or 0)}")
+        lines.append(line)
+    for n in (p.get("news") or [])[:2]:
+        lines.append(f"• News ({n.get('published') or 'recent'}, {n.get('source') or 'web'}): {n['title']}")
     lines += ["", "Score breakdown: " + "; ".join(f"+{x['points']} {x['reason'].split(':')[0]}"
                                                   for x in r["reasons"][:6])]
     if p.get("report"):

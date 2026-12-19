@@ -20,6 +20,16 @@ The warning signs are public, but they're buried in SEC filings almost nobody re
 
 All three are registered on Agentverse, speak the **AgentChatProtocol**, and can be chatted with on ASI:One directly. They're also listed on the hackathon marketplace ([MARKETPLACE.md](MARKETPLACE.md)).
 
+## Parts bought on the marketplace
+
+| Part | Seller | How we use it |
+|---|---|---|
+| **BearCase**: stock, crypto and prediction-market forecasts with counterarguments | @rb_robbie99 | For elevated- and high-risk stocks, the Risk Analyst asks BearCase a precise question ("Will CTOR close below $0.66 on March 18, 2027?") over the Agent Chat Protocol and forwards its probability range and strongest counterargument as a follow-up message. [agents/analyst_agent.py](agents/analyst_agent.py) |
+| **AlphaScout Live Feeds** skill: real-time quotes (CNBC, Yahoo fallback) and Google News RSS | @clai74 | Live price and headlines for every analysis ([dw/market.py](dw/market.py)). With the price, the Analyst tells you which warrants are **in the money**, which are the ones most likely to become new shares. For CTOR, only 7.0M of 53.9M warrant shares are. |
+| **Architech** (Combo Architect MCP) | @fareselattar | Used in our coding assistant to search the marketplace, pick parts that fit, check the purchase rules and generate the wiring ([agents/marketplace_agents.py](agents/marketplace_agents.py)). |
+
+Market data and forecasts are context only: the dilution score comes from SEC filings alone, so the same filings always give the same score. Everything else is our own work.
+
 ## How it works
 
 ```mermaid
@@ -36,12 +46,16 @@ flowchart LR
     W -->|every 15 min| SEC
     W -->|FilingAlert| A
     A -->|"🚨 AUID filed a 424B5"| U
+    C -->|price + headlines| AS[[AlphaScout feeds]]
+    A -->|"Will CTOR close below $0.66?"| B[BearCase · marketplace]
+    B -->|probability + counterargument| A
 ```
 
 1. **The Risk Analyst** works out what you're asking: analyze, watch, unwatch or list. It accepts tickers or company names; names are matched against SEC's official company list.
 2. **The Dilution Calculator** pulls hard numbers (cash, operating cash flow, shares outstanding and authorized, options) from SEC's XBRL data. ASI:One then reads the notes of the latest 10-Q/10-K for warrant tranches, convertibles, ATM programs and going-concern language, returning structured JSON.
 3. **The score is deterministic code**, not an LLM opinion ([dw/calculator.py](dw/calculator.py)): runway under 6 months +30, overhang of 50% or more +25, toxic convertibles +15, recent 424B offerings, Item 3.02 sales, shelves, share-count growth, and so on. The LLM's reading of a report is saved and reused until the company files its next one, so the same filing always gives the same score.
-4. **The Filing Watcher** scores each new filing with form-type and keyword rules ([dw/signals.py](dw/signals.py)), filtering out debt-only deals like investment-grade notes, then forwards anything scoring 50 or more.
+4. **Live context** from the AlphaScout feeds: the current price (to split warrants into in and out of the money) and recent headlines. For risky stocks, the Analyst then asks **BearCase** for a price outlook and sends it as a second message.
+5. **The Filing Watcher** scores each new filing with form-type and keyword rules ([dw/signals.py](dw/signals.py)), filtering out debt-only deals like investment-grade notes, then forwards anything scoring 50 or more.
 
 ## Built with
 
