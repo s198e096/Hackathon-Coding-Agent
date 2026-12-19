@@ -1,0 +1,11 @@
+# secrets and personal settings
+.env
+config.json
+# runtime state: agent seeds (the agents' identity), database, logs, caches
+data/
+agent*_data.json
+*.log
+# python / OS
+__pycache__/
+.venv/
+.DS_Store
